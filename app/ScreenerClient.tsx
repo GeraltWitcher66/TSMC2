@@ -702,7 +702,9 @@ export default function ScreenerClient() {
     : `در واچ‌لیست ${faI.format(sharedFavs.size)} نماد منتخب دارید.`;
 
   // ── Sort state ──
-  const [sortCol, setSortCol] = useState("symbol");
+  // Empty until a column is chosen: the table then keeps the order of the
+  // entered symbol list instead of re-sorting it alphabetically.
+  const [sortCol, setSortCol] = useState("");
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
   const [searchDraft, setSearchDraft] = useState("");
 
@@ -1889,7 +1891,9 @@ export default function ScreenerClient() {
     if (displayMode === "holderSells") next = next.filter((r) => (r.holderChange?.sellCount ?? 0) > 0);
     const q = normalizeSymbol(searchDraft).toLocaleLowerCase("fa");
     if (q) next = next.filter((r) => normalizeSymbol(`${r.symbol} ${r.name ?? ""}`).toLocaleLowerCase("fa").includes(q));
-    return [...next].sort((a, b) => cmpRows(a, b, sortCol, sortDir, period));
+    // Rows arrive in symbol-list order, so the untouched table shows the list
+    // exactly as it was entered; clicking a column header sorts it as before.
+    return sortCol ? [...next].sort((a, b) => cmpRows(a, b, sortCol, sortDir, period)) : next;
   }, [displayMode, enrichedRows, period, sortCol, sortDir, searchDraft, sharedFavs]);
 
   // Summary stats
