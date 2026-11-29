@@ -80,5 +80,5 @@ test('configured watchlist workflow is bounded to ten symbols and two requests; 
  const batches=[];for(let i=0;i<defaultSymbols.length;i+=HIGHLIGHT_BATCH_SIZE)batches.push(defaultSymbols.slice(i,i+HIGHLIGHT_BATCH_SIZE));
  let active=0,max=0,attempts=0;const seen=[];
  const result=await loadBatches(batches,async batch=>{active++;max=Math.max(max,active);attempts++;await new Promise(r=>setTimeout(r,1));active--;seen.push(...batch);return{rows:batch.slice(0,-1),partial:true};},{budgetMs:2000,attemptMs:1000});
- assert.equal(defaultSymbols.length,178);assert.equal(result.expired,false);assert.equal(result.results.length,18);assert.equal(attempts,18);assert.equal(max,2);assert.equal(seen.length,178);assert.ok(batches.every(b=>b.length<=10));
+ assert.equal(defaultSymbols.length,184);assert.equal(result.expired,false);assert.equal(result.results.length,19);assert.equal(attempts,19);assert.equal(max,2);assert.equal(seen.length,184);assert.ok(batches.every(b=>b.length<=10));
 });

@@ -327,6 +327,10 @@ td > small.date-sub { color: #5c7078; font-size: 11.5px; font-weight: 800; white
 .welcome-name { margin: 0; color: var(--navy-800); font-size: 20px; font-weight: 900; }
 .welcome-phone { margin: 0; color: var(--navy-700); font-size: 22px; font-weight: 900; text-decoration: none; direction: ltr; font-variant-numeric: tabular-nums; }
 .welcome-phone:hover { color: var(--amber); text-decoration: underline; }
+.welcome-credits { align-items: center; gap: 5px; margin: 6px 0 16px; padding: 11px 18px; border: 1px solid #e5edf1; border-radius: 12px; background: #f6fafb; }
+.welcome-credit { margin: 0; color: #8b9ca4; font-size: 12px; font-weight: 700; }
+.welcome-credit strong { margin-right: 5px; color: var(--navy-800); font-weight: 900; }
+.welcome-credit .welcome-phone { font-size: 13.5px; font-weight: 900; letter-spacing: .02em; }
 .welcome-hint { margin: 4px 0 0; color: #8a9aa1; font-size: 11px; }
 .welcome-btn { width: 100%; max-width: 280px; min-height: 48px; font-size: 15px; border-radius: 12px; margin-top: 6px; }
 
@@ -546,7 +550,8 @@ button, input, textarea { -webkit-tap-highlight-color: transparent; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 28px rgba(0, 0, 0, .12);
 }
 .brand-block { min-width: 0; }
-.topbar .eyebrow { color: #bdd4dc; font-weight: 650; letter-spacing: .015em; }
+.topbar .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #bdd4dc; font-weight: 650; letter-spacing: .015em; }
+.topbar .eyebrow .customer-name { min-height: 22px; padding: 0 10px; font-size: 10.5px; letter-spacing: .01em; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .brand-title-line h1 { letter-spacing: -.035em; text-shadow: 0 2px 14px rgba(0, 0, 0, .09); }
 .customer-name { background: rgba(240, 199, 118, .11); border-color: rgba(240, 199, 118, .35); color: #f6dcaa; }
 .topbar .session-state { padding: 10px 0 10px 22px; }

@@ -6,6 +6,7 @@ import { fetchWithTimeout, readApiJson, withDeadline, loadBatches } from "./lib/
 import { requestData } from "./lib/data-client";
 import { inspectWorkerEdgeResponse, ScreenerWorkerCircuitBreaker } from "./lib/worker-edge-diagnostics";
 import { defaultSymbols, normalizeSymbol } from "./default-symbols";
+import { defaultZarbananaSymbols } from "./default-zarbanana-symbols";
 import DivergenceDetails from "./DivergenceDetails";
 import { CopySymbol, CopyText, OwnershipValue } from "./HolderControls";
 import type { OwnershipValidation } from "./lib/holder-records";
@@ -585,7 +586,7 @@ export default function ScreenerClient() {
 
   // ── Symbol lists ──
   const [haghighiSymbols, setHaghighiSymbols] = useState<string[]>(defaultSymbols);
-  const [zarbananaSymbols, setZarbananaSymbols] = useState<string[]>([]);
+  const [zarbananaSymbols, setZarbananaSymbols] = useState<string[]>(defaultZarbananaSymbols);
   const [customSymbols, setCustomSymbols] = useState<string[]>([]);
 
   // ── Data fetched per source ──
@@ -605,7 +606,7 @@ export default function ScreenerClient() {
 
   // ── Edit drafts for each source modal ──
   const [haghighiDraft, setHaghighiDraft] = useState(defaultSymbols.join("\n"));
-  const [zarbananaDraft, setZarbananaDraft] = useState("");
+  const [zarbananaDraft, setZarbananaDraft] = useState(defaultZarbananaSymbols.join("\n"));
   const [customDraft, setCustomDraft] = useState("");
 
   // ── Loading states ──
@@ -777,7 +778,7 @@ export default function ScreenerClient() {
   useEffect(() => {
     const t = window.setTimeout(() => {
       const hs = loadList(K_HAGHIGHI, defaultSymbols);
-      const zs = loadList(K_ZARBANANA, []);
+      const zs = loadList(K_ZARBANANA, defaultZarbananaSymbols);
       const cs = loadList(K_CUSTOM, []);
       const favs = loadList(K_FAVS, []);
       let savedSrc: SourceKey | null = null;
@@ -1349,7 +1350,7 @@ export default function ScreenerClient() {
     setHighlightClientTypeUnavailable(Boolean(cached?.clientTypeUnavailable));
     setHighlightSessionDate(cached?.latestDate ?? null);
     setHighlightsUpdatedAt(cached?.fetchedAt ? new Date(cached.fetchedAt) : null);
-    // Price ranking must finish before the 178-symbol shareholder lookup;
+    // Price ranking must finish before the 184-symbol shareholder lookup;
     // launching both at once exhausted upstream/Worker request budgets.
     const priorHoldings = increaseCache.current.get(holderRowsCacheKey(cacheKey));
     setHighlightHoldings(priorHoldings ? { ...priorHoldings, delivery: priorHoldings.fallback ? "bundled" : "cache" } : null);
@@ -2344,7 +2345,7 @@ export default function ScreenerClient() {
     {/* ── TOPBAR ── */}
     <header className="topbar">
       <div className="topbar-inner">
-        <div className="brand-block"><span className="brand-mark" aria-hidden="true">ب</span><div><p className="eyebrow">دیده‌بان شخصی بازار سرمایه</p><div className="brand-title-line"><h1>فیلتر بورس ایران</h1></div></div></div>
+        <div className="brand-block"><span className="brand-mark" aria-hidden="true">ب</span><div><p className="eyebrow"><span>دیده‌بان شخصی بازار سرمایه</span><span className="customer-name">مهدی کمالیان</span></p><div className="brand-title-line"><h1>فیلتر بورس ایران</h1></div></div></div>
         <div className="topbar-actions">
           <div className="session-state"><span className={`status-dot${behindExpected ? " status-dot-warn" : ""}`} title={behindExpected ? "منبع هنوز جلسه امروز را منتشر نکرده است" : undefined} /><div><strong>آخرین جلسه موجود در منبع</strong><span>{latestDate ? fmtDate(latestDate) : loading ? "در حال دریافت داده…" : sourceErrors[activeSource] ? "دریافت داده ناموفق بود" : "داده‌ای دریافت نشده است"}{lastUpdated ? ` · بررسی ${faDT.format(lastUpdated)}` : ""}</span></div></div>
           {/* ── 3 Source management buttons ── */}
@@ -2374,7 +2375,7 @@ export default function ScreenerClient() {
           // Switching tabs is not a reason to recalculate a ranking that already
           // belongs to the latest closed session.
           if (!highlights.length || !highlightSessionDate || highlightSessionDate < lastClosedEquitySession()) void fetchMarketHighlights(highlightScope, getScopeSymbols(highlightScope));
-        }} type="button"><span>۵</span> بیشترین‌های فهرست</button>
+        }} type="button"><span>۸</span> بیشترین‌های فهرست</button>
         <button className={activeTab === "holders" ? "active" : ""} onClick={() => setActiveTab("holders")} type="button"><span>ح</span> حقیقی‌های عمده کل بازار</button>
         <button className={activeTab === "holderIncreases" ? "active" : ""} onClick={() => {
           setActiveTab("holderIncreases");
@@ -2565,9 +2566,9 @@ export default function ScreenerClient() {
           <h2 className="welcome-title">فیلتر بورس ایران</h2>
           <p className="welcome-sub">دیده‌بان شخصی بازار سرمایه</p>
           <div className="welcome-divider" />
-          <div className="welcome-contact">
-            <p className="welcome-label">شماره تماس</p>
-            <a className="welcome-phone" href="tel:+989113566575" dir="ltr">۰۹۱۱۳۵۶۶۵۷۵</a>
+          <div className="welcome-contact welcome-credits">
+            <p className="welcome-credit">طراح پروژه <strong>مهدی کمالیان</strong></p>
+            <p className="welcome-credit">سازنده : <a className="welcome-phone" href="tel:+989113566575" dir="ltr">۰۹۱۱۳۵۶۶۵۷۵</a></p>
           </div>
           <button className="primary-button welcome-btn" onClick={() => setShowWelcome(false)} type="button">ورود به برنامه</button>
         </div>
