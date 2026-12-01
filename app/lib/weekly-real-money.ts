@@ -174,12 +174,26 @@ export function sessionFlow(record: Record<string, unknown>, close: number | nul
   return { net, value: tradeValue, buyValue, sellValue, buyCount: num(record.buy_I_Count), sellCount: num(record.sell_I_Count) };
 }
 
+/** The newest session of the window that has an official real-money record. */
+export type WeeklySessionPoint = {
+  date: number;
+  net: number;
+  value: number | null;
+  buyValue: number | null;
+  buyCount: number | null;
+  sellValue: number | null;
+  sellCount: number | null;
+};
+
 export type WeeklySymbolResult = {
   symbol: string;
   insCode: string;
   net: number;
   covered: number;
   coverageLabel: string | null;
+  /** Newest recorded session; the daily card falls back to it when the ranked
+   * session's record is not published yet. */
+  latest: WeeklySessionPoint | null;
   /** Session dates used, newest first. */
   dates: number[];
   /** Trade value summed over the same sessions (Rial). */
@@ -298,9 +312,15 @@ export async function loadWeeklyInflow(options: WeeklyLoadOptions): Promise<Week
       const buyCount = sumOf((flow) => flow.buyCount);
       const sellValue = sumOf((flow) => flow.sellValue);
       const sellCount = sumOf((flow) => flow.sellCount);
+      // Sessions are read newest first, so the first recorded flow is the newest.
+      const newest = flows[0], newestDate = used[0];
       results.push({
         symbol: row.symbol, insCode: row.insCode, net: summary.net,
         covered: summary.covered, coverageLabel: summary.coverageLabel, dates: used,
+        latest: newest && newestDate
+          ? { date: newestDate, net: newest.net ?? 0, value: newest.value, buyValue: newest.buyValue,
+              buyCount: newest.buyCount, sellValue: newest.sellValue, sellCount: newest.sellCount }
+          : null,
         value: sumOf((flow) => flow.value), buyValue, buyCount, sellValue, sellCount,
         perBuyer: buyCount > 0 ? buyValue / buyCount : null,
         perSeller: sellCount > 0 ? sellValue / sellCount : null,

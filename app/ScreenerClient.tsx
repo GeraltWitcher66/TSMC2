@@ -91,7 +91,9 @@ const scopeLabel = (scope: HolderScope) => scope === "market" ? "کل بازار
 
 // ─── localStorage keys ──────────────────────────────────────────────────────
 const K_HAGHIGHI = "ss-haghighi-v1";
-const K_ZARBANANA = "ss-zarbanana-v1";
+// v2: the curated yellow/orange list was refreshed from the 1405/09/07 file, so a
+// list saved by an older build must not shadow the new default in the top bar.
+const K_ZARBANANA = "ss-zarbanana-v2";
 const K_CUSTOM = "ss-custom-v1";
 const K_FAVS = "ss-favorites-v1";  const K_HOLDERS_CACHE_V2 = "ss-holders-v2";
 const K_HOLDERS_CACHE = "ss-holders-v3";
@@ -239,6 +241,11 @@ async function resolveHoldingRows(symbols?: string[], isCurrent: () => boolean =
 }
 
 const gm = (row: ScreenerRow, p: Period) => p === "3m" ? row.three : row.six;
+/** Official real-money values that belong to the ranked session itself; a
+ * value dated to an older session must not be counted as card coverage. */
+const hasSameSessionRealMoney = (row: MarketHighlight, sessionDate: number | null): row is MarketHighlight & { realBuyValue: number; realSellValue: number } =>
+  Boolean(row.clientTypeAvailable) && row.clientTypeDate === sessionDate
+  && Number.isFinite(row.realBuyValue) && Number.isFinite(row.realSellValue);
 const hasDatedScreenerPrice = (row: ScreenerRow) =>
   Boolean(row.three || row.six || (row.priceQuote && sourceSession(row.priceQuote.sessionDate)
     && Number.isFinite(row.priceQuote.closeRial) && row.priceQuote.closeRial > 0));
@@ -2117,9 +2124,7 @@ export default function ScreenerClient() {
   // Card 4: the daily real-money ranking with the buyer's per-capita purchase.
   const dailyMoneyRows = useMemo<RankedRow[]>(() => {
     return highlightGroups.sessionRows.flatMap((row) => {
-      if (!row.clientTypeAvailable || row.clientTypeDate !== highlightGroups.sessionDate) return [];
-      if (row.realBuyValue === null || row.realBuyValue === undefined) return [];
-      if (row.realSellValue === null || row.realSellValue === undefined) return [];
+      if (!hasSameSessionRealMoney(row, highlightGroups.sessionDate)) return [];
       const net = row.realBuyValue - row.realSellValue;
       const perBuyer = row.realBuyCount > 0 ? row.realBuyValue / row.realBuyCount : null;
       const perSeller = row.realSellCount > 0 ? row.realSellValue / row.realSellCount : null;
@@ -2137,6 +2142,48 @@ export default function ScreenerClient() {
       }];
     });
   }, [highlightGroups]);
+
+  // Card 4 ranks only the dominant session's same-session real-money rows, so
+  // its empty message counts that same subset. The panel-wide coverage number
+  // also counts values dated to older sessions, which made the card report
+  // "partial coverage" while it had no usable row.
+  const dailyMoneyCovered = useMemo(
+    () => highlightGroups.sessionRows.filter((row) => hasSameSessionRealMoney(row, highlightGroups.sessionDate)).length,
+    [highlightGroups],
+  );
+
+  // TSETMC publishes a session's official real-money record hours after the
+  // close, so the ranked session often has none while older ones do. Card 4
+  // then shows the newest session that has a record, with its own date, and
+  // leaves the price columns empty rather than mixing another session's prices.
+  const dailyMoneyFallback = useMemo(() => {
+    const sessionDate = highlightGroups.sessionDate;
+    if (dailyMoneyRows.length || !sessionDate || !weeklyMoney.length) return null;
+    const date = Math.max(0, ...weeklyMoney.map((entry) => entry.latest?.date ?? 0));
+    if (!date || date >= sessionDate) return null;
+    const rows = weeklyMoney.flatMap((entry) => {
+      const point = entry.latest;
+      const quote = sessionRowsBySymbol.get(entry.symbol);
+      if (!point || point.date !== date || !quote) return [];
+      const perBuyer = point.buyCount && point.buyValue !== null ? point.buyValue / point.buyCount : null;
+      const perSeller = point.sellCount && point.sellValue !== null ? point.sellValue / point.sellCount : null;
+      return [{
+        key: entry.symbol,
+        sort: { symbol: entry.symbol, perBuyer, tradeValue: point.value, inflow: point.net, last: null, close: null, gap: null, date },
+        cells: {
+          symbol: rankSymbolCell(quote),
+          perBuyer: <strong dir="ltr" className={perBuyer === null || perSeller === null ? "muted" : perBuyer >= perSeller ? "positive" : "negative"}>{perBuyer === null ? "—" : compactToman(perBuyer)}</strong>,
+          tradeValue: <strong dir="ltr">{point.value && point.value > 0 ? compactToman(point.value) : "—"}</strong>,
+          inflow: <strong dir="ltr" className={point.net < 0 ? "negative" : "positive"}>{compactToman(point.net)}</strong>,
+          last: <span className="muted">—</span>,
+          close: <span className="muted">—</span>,
+          gap: <span className="muted">—</span>,
+          date: <span className="row-date">{fmtDate(date)}</span>,
+        },
+      } satisfies RankedRow];
+    });
+    return rows.length ? { date, rows } : null;
+  }, [dailyMoneyRows, highlightGroups.sessionDate, weeklyMoney, sessionRowsBySymbol]);
 
   // Card 5: the same columns over the five-session window; price columns and
   // the date always describe the last session.
@@ -2230,11 +2277,12 @@ export default function ScreenerClient() {
           "هر ردیف یک نماد است؛ اگر چند سهامدار عمده حقوقی در آن نماد تغییر کرده باشند، همه در ستون «سهامداران» با تغییر خودشان فهرست می‌شوند و ستون‌های تغییرات و ارزش جمع همان نماد را نشان می‌دهند. کاهش‌ها قرمز نمایش داده می‌شوند.",
           "منبع، تغییرات سهامداران عمده را برای پنج جلسه آخر منتشر می‌کند. این کارت دو آخرین ثبت منتشرشده سهامداران را مقایسه می‌کند (همان عددی که سایت بورس در ستون تغییرات نشان می‌دهد) و تغییر را با قیمت پایانی آخرین جلسه بسته‌شده ارزش‌گذاری می‌کند.",
         ]} error={highlightHoldingsError} status={`${highlightHoldingsLoading ? "در حال دریافت… · " : ""}تاریخ تغییرات: ${fmtDate(highlightHoldings?.sourceDate)}${highlightHoldings?.fallback ? " · داده پشتیبان" : ""}${highlightHoldings?.partial ? " · اسکن ناقص" : ""}`} emptyText={highlightHoldingsLoading ? "در حال دریافت تغییرات سهامداران…" : "داده تغییرات سهامداران برای این فهرست در دسترس نیست."} />
-        <RankedTableCard number="۴" title="بیشترین ورود پول حقیقی (روزانه)" subtitle="خالص ارزش خرید حقیقی آخرین جلسه" icon="↗" columns={REAL_MONEY_COLUMNS} rows={dailyMoneyRows} defaultSort="inflow" loading={highlightsLoading} help={[
+        <RankedTableCard number="۴" title="بیشترین ورود پول حقیقی (روزانه)" subtitle={dailyMoneyFallback ? `خالص ارزش خرید حقیقی جدیدترین جلسه‌ای که رکورد رسمی دارد (${fmtDate(dailyMoneyFallback.date)})` : "خالص ارزش خرید حقیقی آخرین جلسه"} icon="↗" columns={REAL_MONEY_COLUMNS} rows={dailyMoneyFallback ? dailyMoneyFallback.rows : dailyMoneyRows} defaultSort="inflow" loading={highlightsLoading} status={dailyMoneyFallback ? `رکورد حقیقی ${fmtDate(highlightGroups.sessionDate)} منتشر نشده · آخرین جلسه دارای رکورد: ${fmtDate(dailyMoneyFallback.date)}` : undefined} help={[
           "ورود پول = ارزش خرید حقیقی − ارزش فروش حقیقی همان جلسه (تومان).",
           "ارزش معاملات = ارزش کل معاملات نماد در همان جلسه (تومان).",
           "سرانه خرید = ارزش خرید حقیقی ÷ تعداد خریدار حقیقی؛ اگر از سرانه فروش حقیقی کمتر باشد قرمز و در غیر این صورت سبز است.",
-        ]} emptyText={emptyDataMessage("money", coverage.realValues, coverage.requested)} />
+          "منبع، رکورد خرید و فروش حقیقی هر جلسه را چند ساعت بعد از بستن بازار منتشر می‌کند. تا انتشار رکورد جلسهٔ آخر، این کارت جدیدترین جلسه‌ای را که رکورد رسمی دارد با تاریخ خودش نشان می‌دهد و ستون‌های قیمت را خالی می‌گذارد (قیمت‌های جلسهٔ دیگری با این ارقام ترکیب نمی‌شوند).",
+        ]} emptyText={!dailyMoneyRows.length && weeklyLoading ? "رکورد ورود پول حقیقی جلسهٔ آخر هنوز منتشر نشده؛ در حال یافتن آخرین جلسه دارای رکورد…" : emptyDataMessage("money", dailyMoneyCovered, coverage.requested)} />
         <RankedTableCard number="۵" title="بیشترین ورود پول حقیقی (هفتگی)" subtitle="جمع خالص ارزش خرید حقیقی ۵ جلسه آخر" icon="↗" columns={REAL_MONEY_COLUMNS} rows={weeklyRowsRanked} defaultSort="inflow" loading={weeklyLoading} progress={weeklyProgress ? `دریافت تاریخچه: ${faI.format(weeklyProgress.done)} از ${faI.format(weeklyProgress.total)} نماد${weeklyLoading ? "…" : ""}` : undefined} help={[
           "ورود پول = جمع (ارزش خرید حقیقی − ارزش فروش حقیقی) ۵ جلسه آخر معاملاتی (تومان).",
           "ارزش معاملات = جمع ارزش معاملات همان ۵ جلسه؛ قیمت‌ها و تاریخ همیشه مربوط به آخرین جلسه‌اند.",
