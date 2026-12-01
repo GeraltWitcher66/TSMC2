@@ -105,7 +105,7 @@ export function pruneWeeklyCache(cache: WeeklyCache, keep = WEEKLY_CACHE_SESSION
 }
 
 // ─── Official reads ─────────────────────────────────────────────────────────
-export type TradedSession = { date: number; close: number | null; volume: number | null; value: number | null };
+export type TradedSession = { date: number; close: number | null; last: number | null; volume: number | null; value: number | null };
 
 const num = (value: unknown): number | null => {
   if (value === null || value === undefined || value === "") return null;
@@ -136,8 +136,10 @@ export function parseTradedSessions(payload: unknown, limit = WEEKLY_SESSIONS): 
     const close = positive(row, ["pClosing", "pcl", "close"]);
     const volume = positive(row, ["qTotTran5J", "qtj", "volume"]);
     if (close === null || volume === null) continue;
+    // Last trade of the same session, kept for the daily card's price columns.
+    const last = positive(row, ["pDrCotVal", "pdv", "pl", "PriceLast"]) ?? close;
     const value = positive(row, ["qTotCap", "qTotCap5J", "value"]) ?? close * volume;
-    byDate.set(date, { date, close, volume, value });
+    byDate.set(date, { date, close, last, volume, value });
   }
   return [...byDate.values()].sort((a, b) => b.date - a.date).slice(0, Math.max(1, limit));
 }
@@ -178,6 +180,9 @@ export function sessionFlow(record: Record<string, unknown>, close: number | nul
 export type WeeklySessionPoint = {
   date: number;
   net: number;
+  /** Last trade and closing price of that same session (Rial). */
+  last: number | null;
+  close: number | null;
   value: number | null;
   buyValue: number | null;
   buyCount: number | null;
@@ -249,7 +254,7 @@ export async function loadWeeklyInflow(options: WeeklyLoadOptions): Promise<Week
     } catch { sessions = []; }
     // The card's own session may be newer than the daily list and is authoritative.
     if (latest && !sessions.some((session) => session.date === latest)) {
-      sessions = [{ date: latest, close: row.priceClose > 0 ? row.priceClose : null, volume: null, value: row.value || null }, ...sessions]
+      sessions = [{ date: latest, close: row.priceClose > 0 ? row.priceClose : null, last: row.priceLast > 0 ? row.priceLast : null, volume: null, value: row.value || null }, ...sessions]
         .sort((a, b) => b.date - a.date).slice(0, WEEKLY_SESSIONS);
     }
     sessions = sessions.slice(0, WEEKLY_SESSIONS);
@@ -314,12 +319,14 @@ export async function loadWeeklyInflow(options: WeeklyLoadOptions): Promise<Week
       const sellCount = sumOf((flow) => flow.sellCount);
       // Sessions are read newest first, so the first recorded flow is the newest.
       const newest = flows[0], newestDate = used[0];
+      const newestSession = newestDate ? sessions.find((session) => session.date === newestDate) : undefined;
       results.push({
         symbol: row.symbol, insCode: row.insCode, net: summary.net,
         covered: summary.covered, coverageLabel: summary.coverageLabel, dates: used,
         latest: newest && newestDate
           ? { date: newestDate, net: newest.net ?? 0, value: newest.value, buyValue: newest.buyValue,
-              buyCount: newest.buyCount, sellValue: newest.sellValue, sellCount: newest.sellCount }
+              buyCount: newest.buyCount, sellValue: newest.sellValue, sellCount: newest.sellCount,
+              last: newestSession?.last ?? null, close: newestSession?.close ?? null }
           : null,
         value: sumOf((flow) => flow.value), buyValue, buyCount, sellValue, sellCount,
         perBuyer: buyCount > 0 ? buyValue / buyCount : null,

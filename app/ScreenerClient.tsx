@@ -2167,17 +2167,20 @@ export default function ScreenerClient() {
       if (!point || point.date !== date || !quote) return [];
       const perBuyer = point.buyCount && point.buyValue !== null ? point.buyValue / point.buyCount : null;
       const perSeller = point.sellCount && point.sellValue !== null ? point.sellValue / point.sellCount : null;
+      // Last trade and close of THIS session, from the same daily-price history
+      // the weekly card already reads, so no extra request to the source.
+      const gap = closingPriceGap(point.last ?? 0, point.close ?? 0);
       return [{
         key: entry.symbol,
-        sort: { symbol: entry.symbol, perBuyer, tradeValue: point.value, inflow: point.net, last: null, close: null, gap: null, date },
+        sort: { symbol: entry.symbol, perBuyer, tradeValue: point.value, inflow: point.net, last: point.last, close: point.close, gap: gap?.percent ?? null, date },
         cells: {
           symbol: rankSymbolCell(quote),
           perBuyer: <strong dir="ltr" className={perBuyer === null || perSeller === null ? "muted" : perBuyer >= perSeller ? "positive" : "negative"}>{perBuyer === null ? "—" : compactToman(perBuyer)}</strong>,
           tradeValue: <strong dir="ltr">{point.value && point.value > 0 ? compactToman(point.value) : "—"}</strong>,
           inflow: <strong dir="ltr" className={point.net < 0 ? "negative" : "positive"}>{compactToman(point.net)}</strong>,
-          last: <span className="muted">—</span>,
-          close: <span className="muted">—</span>,
-          gap: <span className="muted">—</span>,
+          last: <span className="rank-price"><strong>{fp(point.last)}</strong></span>,
+          close: <span className="rank-price"><strong>{fp(point.close)}</strong></span>,
+          gap: <strong className={gap === null ? "muted" : gap.percent >= 0 ? "positive" : "negative"}>{pct(gap?.percent)}</strong>,
           date: <span className="row-date">{fmtDate(date)}</span>,
         },
       } satisfies RankedRow];
@@ -2281,7 +2284,7 @@ export default function ScreenerClient() {
           "ورود پول = ارزش خرید حقیقی − ارزش فروش حقیقی همان جلسه (تومان).",
           "ارزش معاملات = ارزش کل معاملات نماد در همان جلسه (تومان).",
           "سرانه خرید = ارزش خرید حقیقی ÷ تعداد خریدار حقیقی؛ اگر از سرانه فروش حقیقی کمتر باشد قرمز و در غیر این صورت سبز است.",
-          "منبع، رکورد خرید و فروش حقیقی هر جلسه را چند ساعت بعد از بستن بازار منتشر می‌کند. تا انتشار رکورد جلسهٔ آخر، این کارت جدیدترین جلسه‌ای را که رکورد رسمی دارد با تاریخ خودش نشان می‌دهد و ستون‌های قیمت را خالی می‌گذارد (قیمت‌های جلسهٔ دیگری با این ارقام ترکیب نمی‌شوند).",
+          "منبع، رکورد خرید و فروش حقیقی هر جلسه را چند ساعت بعد از بستن بازار منتشر می‌کند. تا انتشار رکورد جلسهٔ آخر، این کارت جدیدترین جلسه‌ای را که رکورد رسمی دارد با تاریخ و قیمت‌های خودِ همان جلسه نشان می‌دهد.",
         ]} emptyText={!dailyMoneyRows.length && weeklyLoading ? "رکورد ورود پول حقیقی جلسهٔ آخر هنوز منتشر نشده؛ در حال یافتن آخرین جلسه دارای رکورد…" : emptyDataMessage("money", dailyMoneyCovered, coverage.requested)} />
         <RankedTableCard number="۵" title="بیشترین ورود پول حقیقی (هفتگی)" subtitle="جمع خالص ارزش خرید حقیقی ۵ جلسه آخر" icon="↗" columns={REAL_MONEY_COLUMNS} rows={weeklyRowsRanked} defaultSort="inflow" loading={weeklyLoading} progress={weeklyProgress ? `دریافت تاریخچه: ${faI.format(weeklyProgress.done)} از ${faI.format(weeklyProgress.total)} نماد${weeklyLoading ? "…" : ""}` : undefined} help={[
           "ورود پول = جمع (ارزش خرید حقیقی − ارزش فروش حقیقی) ۵ جلسه آخر معاملاتی (تومان).",
