@@ -2358,7 +2358,16 @@ export default function ScreenerClient() {
       return <tr className={row.status === "error" ? "row-error" : ""} key={row.symbol}>
         <td><div className="symbol-cell">
           <button className={`star-button ${sharedFavs.has(normalizeSymbol(row.symbol)) ? "is-active" : ""}`} onClick={() => toggleFav(row.symbol)} title={sharedFavs.has(normalizeSymbol(row.symbol)) ? "حذف از منتخب‌ها" : "افزودن به منتخب‌ها"} type="button">⭐</button>
-          <strong>{row.symbol}{alert && <span className="row-alert" title={row.note}>!</span>}</strong><span>{row.name || row.note}</span>
+          <span className="symbol-date-line">
+            <strong>
+              {row.insCode
+                ? <a className="rank-symbol-link" href={`https://tsetmc.com/instInfo/${encodeURIComponent(row.insCode)}`} target="_blank" rel="noopener noreferrer">{row.symbol}</a>
+                : row.symbol}
+              {alert && <span className="row-alert" title={row.note}>!</span>}
+            </strong>
+            <CopySymbol symbol={row.symbol} />
+          </span>
+          <span>{row.name || row.note}</span>
         </div></td>
         <td><strong className="holder-count-inline">{row.realHolders === null ? (holderScanning ? "…" : "—") : faI.format(row.realHolders)}</strong><small>ردیف با نام «شخص حقیقی»</small></td>
         <td><PriceCell sub={m ? `از ${fmtDate(m.startDate)}` : undefined} value={m?.startPrice} /></td>
